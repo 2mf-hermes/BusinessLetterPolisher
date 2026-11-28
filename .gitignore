@@ -1,0 +1,47 @@
+# ===== 資安邊界防護 / Security boundaries =====
+
+# 編譯產物（已不上傳；用 build-package.ps1 編譯）
+*.exe
+*.dll
+*.exe.config
+
+# WebView2 執行環境（~500MB，非原始碼）
+runtime/
+
+# WebView2 使用者資料（可能含 API key、cookies、瀏覽記錄）
+user_data/
+
+# 本機偵錯日誌（洩漏本機檔案路徑與帳號名稱）
+crash.log
+*.log
+
+# 分發／暫存檔
+*.zip
+dist/
+
+# 圖示以外的多餘二進位可自行加入
+# icon.ico 是原始資源，保留上傳
+letter-polisher.html.bak*
+
+# ===== 內部作業內容 / Internal working material =====
+# 內部計畫、紀錄、測試程式與資料、驗收輸出、工作路徑與個資一律不進版本庫
+_*
+*.patch
+*.bak
+*.tmp
+tool-output/
+qa*.js
+qa*.txt
+test_*.py
+test_*.mjs
+verify_*.py
+patch_*.py
+*_results.txt
+*-results.txt
+privacy-scan-result.json
+moved-files.txt
+
+# 編輯器與作業系統產物
+.vscode/
+Thumbs.db
+desktop.ini
