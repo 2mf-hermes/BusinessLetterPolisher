@@ -20,10 +20,11 @@ class App : Form
     bool updating;
     bool autoFitDone;
     const int ProviderMessageLimit = 2 * 1024 * 1024;
-    static readonly HttpClient providerClient = new HttpClient(new HttpClientHandler {
-        AllowAutoRedirect = false, UseCookies = false,
-        AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
-    }) { Timeout = TimeSpan.FromSeconds(90), MaxResponseContentBufferSize = 4 * 1024 * 1024 };
+    static readonly Lazy<HttpClient> providerClient = new Lazy<HttpClient>(() =>
+        new HttpClient(new HttpClientHandler {
+            AllowAutoRedirect = false, UseCookies = false,
+            AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
+        }) { Timeout = TimeSpan.FromSeconds(90), MaxResponseContentBufferSize = 4 * 1024 * 1024 });
 
     public App()
     {
@@ -283,7 +284,7 @@ class App : Form
                             if (!String.IsNullOrEmpty(value)) request.Headers.Add(name, value);
                         }
                     }
-                    using (var response = await providerClient.SendAsync(request))
+                    using (var response = await providerClient.Value.SendAsync(request))
                     {
                         int status = (int)response.StatusCode;
                         string body = response.IsSuccessStatusCode ? await response.Content.ReadAsStringAsync() : "";
@@ -294,7 +295,7 @@ class App : Form
         }
         catch (OperationCanceledException) { reply = new { id, error = "timeout" }; }
         catch (FormatException) { reply = new { id, error = "endpoint" }; }
-        catch (Exception) { reply = new { id, error = "network" }; }
+        catch (Exception ex) { reply = new { id, error = ProviderErrorCode(ex) }; }
         try
         {
             Uri current;
@@ -305,6 +306,25 @@ class App : Form
             }
         }
         catch (Exception) { /* The page or app closed before the request finished. */ }
+    }
+
+    static string ProviderErrorCode(Exception error)
+    {
+        for (Exception cause = error; cause != null; cause = cause.InnerException)
+        {
+            var web = cause as WebException;
+            if (web == null) continue;
+            switch (web.Status)
+            {
+                case WebExceptionStatus.TrustFailure: return "certificate";
+                case WebExceptionStatus.SecureChannelFailure: return "tls";
+                case WebExceptionStatus.NameResolutionFailure: return "dns";
+                case WebExceptionStatus.ProxyNameResolutionFailure:
+                case WebExceptionStatus.RequestProhibitedByProxy: return "proxy";
+                case WebExceptionStatus.Timeout: return "timeout";
+            }
+        }
+        return "network";
     }
 
     // The page posts a JSON *string* via chrome.webview.postMessage(JSON.stringify(...)).
@@ -445,8 +465,6 @@ class App : Form
     // Cache is bypassed so an updated asset is never served from a stale copy.
     async Task DownloadWithProgressAsync(string url, string destPath)
     {
-        try { ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | (SecurityProtocolType)768; }
-        catch { }
         string requestUrl = url + (url.IndexOf('?') >= 0 ? "&" : "?") + "_ts=" + DateTime.UtcNow.Ticks;
         var req = (HttpWebRequest)WebRequest.Create(requestUrl);
         req.Method = "GET";
@@ -552,6 +570,10 @@ class App : Form
     [STAThread]
     static void Main()
     {
+        // The legacy csc build otherwise opts into legacy .NET TLS defaults.
+        AppContext.SetSwitch("Switch.System.Net.DontEnableSchUseStrongCrypto", false);
+        AppContext.SetSwitch("Switch.System.Net.DontEnableSystemDefaultTlsVersions", false);
+        ServicePointManager.SecurityProtocol = SecurityProtocolType.SystemDefault;
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
 
