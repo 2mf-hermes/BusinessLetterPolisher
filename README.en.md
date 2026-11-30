@@ -39,6 +39,8 @@ Revision notes use the letter language. The app asks the model to return the let
 
 ## Features
 
+The original letter and its controls are locked while polishing runs. The app remembers your last-used options, including custom styles and purposes. Enable **Use fixed preferences** to load a saved set instead. The letter itself is not saved as an option.
+
 Click **Sample** if you don’t have a draft at hand. You can compare the result with the original and switch between light and dark themes from the toolbar.
 
 - Save multiple AI providers and switch between them from a dropdown.
@@ -56,6 +58,8 @@ Open Settings and select **Check for Updates**. Once you confirm, the app shows 
 
 ## Data and API requests
 
+The Windows app connects directly to your configured API over HTTPS or loopback HTTP. If you open the HTML file in a browser instead, the provider must allow cross-origin requests.
+
 WebView2 stores API keys, preferences, and history in `localStorage`, under `user_data/`. When you polish a letter, the app sends its text to the API endpoint you configured. Check how that service handles your data before sending sensitive correspondence.
 
 ## Source and packaging
@@ -70,7 +74,7 @@ WebView2 stores API keys, preferences, and history in `localStorage`, under `use
 You need .NET Framework 4.x on Windows and the Microsoft WebView2 assemblies. Build the main application with:
 
 ```powershell
-C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /win32icon:icon.ico /out:商業信件潤飾工具.exe /reference:Microsoft.Web.WebView2.Core.dll /reference:Microsoft.Web.WebView2.WinForms.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll App.cs
+C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /win32icon:icon.ico /out:商業信件潤飾工具.exe /reference:Microsoft.Web.WebView2.Core.dll /reference:Microsoft.Web.WebView2.WinForms.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll App.cs
 ```
 
 After editing `App.cs`, rebuild and scan the EXE before publishing. Changes to the frontend or docs alone don’t need a rebuild.

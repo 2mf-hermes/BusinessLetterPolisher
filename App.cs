@@ -1,10 +1,14 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
+using System.Net.Http;
+using System.Text;
 using System.Threading.Tasks;
+using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.WinForms;
 
@@ -15,6 +19,11 @@ class App : Form
     static string logPath;
     bool updating;
     bool autoFitDone;
+    const int ProviderMessageLimit = 2 * 1024 * 1024;
+    static readonly HttpClient providerClient = new HttpClient(new HttpClientHandler {
+        AllowAutoRedirect = false, UseCookies = false,
+        AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
+    }) { Timeout = TimeSpan.FromSeconds(90), MaxResponseContentBufferSize = 4 * 1024 * 1024 };
 
     public App()
     {
@@ -82,28 +91,34 @@ class App : Form
             await wv.EnsureCoreWebView2Async(env);
             Log("CoreWebView2 initialized OK");
 
-            // Capture JS console errors
-            wv.CoreWebView2.WebMessageReceived += (s, e2) =>
+            string htmlPath = Path.Combine(exeDir, "letter-polisher.html");
+            Uri appPage = new Uri(htmlPath);
+            wv.CoreWebView2.WebMessageReceived += async (s, e2) =>
             {
+                Uri source;
+                if (!Uri.TryCreate(e2.Source, UriKind.Absolute, out source) || source != appPage) return;
                 string payload = ReadWebMessage(e2);
-                Log("JS msg: " + payload);
+                if (String.IsNullOrEmpty(payload) || payload.Length > ProviderMessageLimit) return;
+                var json = new JavaScriptSerializer { MaxJsonLength = ProviderMessageLimit };
+                Dictionary<string, object> message;
+                try { message = json.Deserialize<Dictionary<string, object>>(payload); }
+                catch (ArgumentException) { return; }
+                catch (InvalidOperationException) { return; }
+                if (message == null) return;
+                string type = MessageString(message, "type");
+                if (type == "providerRequest")
+                {
+                    await ReplyToProviderAsync(message, json, appPage);
+                    return;
+                }
+                if (type != "installUpdate") return;
                 try
                 {
-                    if (payload != null &&
-                        payload.IndexOf("installUpdate", StringComparison.OrdinalIgnoreCase) >= 0)
-                    {
-                        string url = ExtractJsonString(payload, "url");
-                        Log("installUpdate requested, url=" + (url ?? "<none>"));
-                        // Acknowledge immediately so the page knows the host is alive.
-                        ReportUpdate("preparing", -1, "");
-                        if (!string.IsNullOrWhiteSpace(url))
-                            BeginInvoke(new Action(async () => await InstallUpdateAsync(url)));
-                        else
-                        {
-                            Log("ERROR: no download url in message");
-                            ReportUpdate("error", 0, "\u66f4\u65b0\u7db2\u5740\u7121\u6cd5\u89e3\u6790");
-                        }
-                    }
+                    string url = MessageString(message, "url");
+                    if (!System.Text.RegularExpressions.Regex.IsMatch(url ?? "",
+                        @"\Ahttps://github\.com/2mf-hermes/BusinessLetterPolisher/releases/(latest/download|download/[0-9.]+)/BusinessLetterPolisher\.zip\z")) return;
+                    ReportUpdate("preparing", -1, "");
+                    await InstallUpdateAsync(url);
                 }
                 catch (Exception ex)
                 {
@@ -114,7 +129,7 @@ class App : Form
 
             // Expose the flag before page scripts run, so it survives reloads too.
             await wv.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(
-                "window.hostUpdateSupported=true;");
+                "window.hostUpdateSupported=true;window.hostProviderSupported=true;");
 
             wv.CoreWebView2.DOMContentLoaded += (s, e2) =>
             {
@@ -123,12 +138,11 @@ class App : Form
                 BeginInvoke(new Action(async () => await ResizeToContentAsync()));
             };
 
-            string htmlPath = Path.Combine(exeDir, "letter-polisher.html");
             Log("html=" + htmlPath + " exists=" + File.Exists(htmlPath));
 
             if (File.Exists(htmlPath))
             {
-                wv.CoreWebView2.Navigate("file:///" + htmlPath.Replace("\\", "/"));
+                wv.CoreWebView2.Navigate(appPage.AbsoluteUri);
                 Log("Navigate OK");
             }
             else
@@ -232,6 +246,67 @@ class App : Form
         return 0;
     }
 
+    static string MessageString(Dictionary<string, object> message, string key)
+    {
+        object value;
+        return message.TryGetValue(key, out value) ? value as string : null;
+    }
+
+    async Task ReplyToProviderAsync(Dictionary<string, object> message, JavaScriptSerializer json, Uri appPage)
+    {
+        string id = MessageString(message, "id");
+        Guid parsedId;
+        if (!Guid.TryParse(id, out parsedId)) return;
+        object reply;
+        try
+        {
+            string method = MessageString(message, "method");
+            Uri url;
+            if (!Uri.TryCreate(MessageString(message, "url"), UriKind.Absolute, out url) ||
+                (url.Scheme != "https" && !(url.Scheme == "http" && url.IsLoopback)) ||
+                url.UserInfo.Length != 0 || url.Fragment.Length != 0 || (method != "GET" && method != "POST"))
+            {
+                reply = new { id, error = "endpoint" };
+            }
+            else
+            {
+                using (var request = new HttpRequestMessage(new HttpMethod(method), url))
+                {
+                    if (method == "POST") request.Content = new StringContent(MessageString(message, "body") ?? "", Encoding.UTF8, "application/json");
+                    object rawHeaders;
+                    if (message.TryGetValue("headers", out rawHeaders) && rawHeaders is Dictionary<string, object>)
+                    {
+                        var headers = (Dictionary<string, object>)rawHeaders;
+                        foreach (string name in new[] { "Authorization", "x-api-key", "x-goog-api-key", "anthropic-version" })
+                        {
+                            string value = MessageString(headers, name);
+                            if (!String.IsNullOrEmpty(value)) request.Headers.Add(name, value);
+                        }
+                    }
+                    using (var response = await providerClient.SendAsync(request))
+                    {
+                        int status = (int)response.StatusCode;
+                        string body = response.IsSuccessStatusCode ? await response.Content.ReadAsStringAsync() : "";
+                        reply = body.Length > ProviderMessageLimit / 2 ? (object)new { id, error = "response" } : new { id, status, body };
+                    }
+                }
+            }
+        }
+        catch (OperationCanceledException) { reply = new { id, error = "timeout" }; }
+        catch (FormatException) { reply = new { id, error = "endpoint" }; }
+        catch (Exception) { reply = new { id, error = "network" }; }
+        try
+        {
+            Uri current;
+            if (!IsDisposed && Uri.TryCreate(wv.CoreWebView2.Source, UriKind.Absolute, out current) && current == appPage)
+            {
+                var responseJson = new JavaScriptSerializer { MaxJsonLength = 8 * 1024 * 1024 };
+                wv.CoreWebView2.PostWebMessageAsJson(responseJson.Serialize(new { type = "providerResponse", reply }));
+            }
+        }
+        catch (Exception) { /* The page or app closed before the request finished. */ }
+    }
+
     // The page posts a JSON *string* via chrome.webview.postMessage(JSON.stringify(...)).
     // For a string message, WebMessageAsJson returns that string JSON-encoded again --
     // quotes become \" and slashes \/ -- so matching against it fails. Prefer the raw
@@ -288,17 +363,6 @@ class App : Form
             }
         }
         return sb.ToString();
-    }
-
-    static string ExtractJsonString(string json, string key)
-    {
-        string marker = "\"" + key + "\":\"";
-        int start = json.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
-        if (start < 0) return null;
-        start += marker.Length;
-        int end = json.IndexOf('\"', start);
-        if (end < 0) return null;
-        return json.Substring(start, end - start).Replace("\\/", "/");
     }
 
     async Task InstallUpdateAsync(string url)

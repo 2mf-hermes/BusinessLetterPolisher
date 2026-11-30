@@ -39,6 +39,8 @@
 
 ## 功能
 
+潤飾期間，原始信件、選項及範例／清空操作會暫時鎖定。重開時沿用上次的選項（含自訂風格與用途）；若啟用「固定偏好」，則改用已儲存的偏好。信件正文不會當成選項保存。
+
 手邊沒有草稿時，可以按「載入範例」試用。結果可與原文並排比較；工具列可切換淺色和深色。
 
 - 儲存多組 AI 供應商，從下拉選單切換。
@@ -56,6 +58,8 @@
 
 ## 資料與 API
 
+Windows 桌面版直接連線至設定的 API，支援 HTTPS 或本機回送位址的 HTTP。若直接用瀏覽器開啟 HTML，供應商仍須允許跨來源請求。
+
 API Key、偏好與紀錄存在 WebView2 的本機 `localStorage`，其資料目錄是 `user_data/`。點擊潤飾時，信件內容會送到你設定的 API 端點；請先確認該服務如何處理信件資料。
 
 ## 原始碼與打包
@@ -70,7 +74,7 @@ API Key、偏好與紀錄存在 WebView2 的本機 `localStorage`，其資料目
 需要 Windows 內建的 .NET Framework 4.x，以及 Microsoft WebView2 套件。編譯主程式：
 
 ```powershell
-C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /win32icon:icon.ico /out:商業信件潤飾工具.exe /reference:Microsoft.Web.WebView2.Core.dll /reference:Microsoft.Web.WebView2.WinForms.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll App.cs
+C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /platform:x64 /win32icon:icon.ico /out:商業信件潤飾工具.exe /reference:Microsoft.Web.WebView2.Core.dll /reference:Microsoft.Web.WebView2.WinForms.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll App.cs
 ```
 
 變更 `App.cs` 後，發行前請重新編譯並掃描 EXE。只改前端或文件不必重編。

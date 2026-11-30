@@ -39,6 +39,8 @@
 
 ## 功能
 
+润色期间，原始信件及其编辑操作会暂时锁定。重新打开时沿用上次的选项（含自定义风格与用途）；启用「固定偏好」后，启动时改用已保存的偏好。信件正文不会作为选项保存。
+
 手头没有草稿时，可以点击“载入范例”试用。结果可与原文并排比较；工具栏可切换浅色和深色。
 
 - 保存多组 AI 供应商，从下拉列表切换。
@@ -70,7 +72,7 @@ API Key、偏好和历史记录保存在 WebView2 的本地 `localStorage` 中�
 需要 Windows 内置的 .NET Framework 4.x，以及 Microsoft WebView2 包。编译主程序：
 
 ```powershell
-C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /win32icon:icon.ico /out:商業信件潤飾工具.exe /reference:Microsoft.Web.WebView2.Core.dll /reference:Microsoft.Web.WebView2.WinForms.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll App.cs
+C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /win32icon:icon.ico /out:商業信件潤飾工具.exe /reference:Microsoft.Web.WebView2.Core.dll /reference:Microsoft.Web.WebView2.WinForms.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll App.cs
 ```
 
 修改 `App.cs` 后，请在发布前重新编译并扫描 EXE。只改前端或文档不必重新编译。
