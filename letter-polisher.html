@@ -1269,7 +1269,7 @@ function langLabelOf(v){
 function populateLangDropdowns(){
   var build=function(ddId){
     var dd=$(ddId);
-    if(!dd)return;
+    if(!dd||dd.dataset.popLocale===locale)return;
     /* 先移除所有非 auto 項目，再依目前介面語言重建，讓切換語言時語言名稱跟著變 */
     var cur=dd.querySelector('.cs-opt.sel');
     var curVal=cur?cur.getAttribute('data-val'):null;
@@ -1285,6 +1285,7 @@ function populateLangDropdowns(){
       dd.appendChild(o);
     });
     dd.setAttribute('data-pop','1');
+    dd.dataset.popLocale=locale;
   };
   build('letterLangDD');
   build('outLangDD');
@@ -1622,10 +1623,9 @@ function applyI18n(){
       if(chk)el.appendChild(chk);
     });
   });
-  step(csSyncAll);
   step(function(){syncThemeTxt();});
+  step(populateLangDropdowns);
   step(function(){refreshRegionDDs();});
-  step(function(){populateLangDropdowns();csSyncAll();});
   /* title 由 syncThemeTxt 統一負責，避免長短版互相覆寫 */
   step(function(){
     var a=$('letterIn'),b=$('letterOut');
@@ -2350,7 +2350,7 @@ function toast(m){var el=$('toast');el.textContent=m;el.classList.add('show');if
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){if($('guideOv').classList.contains('open')){closeGuide();return;}closeMo();csCloseAll();if($('sOv').classList.contains('show'))toggleSP();if($('hOv').classList.contains('show'))toggleHP();}if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){var a=document.activeElement;if(a&&a.id==='letterIn'){e.preventDefault();go();}}});
 
 /* ===== Online Update ===== */
-var APP_VERSION='2026.11.30.1';
+var APP_VERSION='2026.12.03';
 var UPDATE_URL='https://raw.githubusercontent.com/2mf-hermes/BusinessLetterPolisher/main/version.json';
 var availableUpdate=null;
 function isNewerVersion(version){
@@ -2477,11 +2477,9 @@ window.addEventListener('DOMContentLoaded',function(){
   step(populateLangDropdowns);
   step(function(){loadTheme();});
   /* 先寫入界面文字，確保一開啟就不會有空白標籤 */
-  step(applyI18n);
   step(loadCfg);step(initProviders);step(fillF);step(fillLetterOpts);step(loadLetterPrefMode);step(updCnt);step(loadH);
   step(function(){['customToneVal','customPurpVal'].forEach(function(id){$(id).addEventListener('input',saveLetterOpts);});});
   step(applyI18n);
-  step(function(){if(typeof applyGuideHTML==='function')applyGuideHTML();});
   step(function(){if(!localStorage.getItem('bp_guide_done'))openGuide();});
   setTimeout(function(){try{checkForUpdate(true);}catch(e){}},800);
 });

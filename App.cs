@@ -15,7 +15,7 @@ using Microsoft.Web.WebView2.WinForms;
 class App : Form
 {
     WebView2 wv;
-    System.Windows.Forms.Timer initTimer;
+    Label startupStatus;
     static string logPath;
     bool updating;
     bool autoFitDone;
@@ -56,19 +56,14 @@ class App : Form
         this.Controls.Add(wv);
         Log("WebView2 created");
 
-        initTimer = new System.Windows.Forms.Timer();
-        initTimer.Interval = 100;
-        initTimer.Tick += new EventHandler(OnInitTimer);
-        initTimer.Start();
-        Log("Constructor done, timer started");
-    }
-
-    void OnInitTimer(object sender, EventArgs e)
-    {
-        initTimer.Stop();
-        initTimer.Dispose();
-        Log("Timer fired, starting WebView2 init");
-        StartInit();
+        string culture = System.Globalization.CultureInfo.CurrentUICulture.Name;
+        startupStatus = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
+            BackColor = SystemColors.Window, ForeColor = SystemColors.WindowText,
+            Text = !culture.StartsWith("zh", StringComparison.OrdinalIgnoreCase) ? "Opening Business Letter Polisher…" :
+                (culture.Contains("CN") || culture.Contains("Hans") || culture.Contains("SG")) ? "正在打开商业信件润色工具…" : "正在開啟商業信件潤飾工具…" };
+        Controls.Add(startupStatus);
+        startupStatus.BringToFront();
+        Shown += (s, e) => { startupStatus.Refresh(); StartInit(); };
     }
 
     async void StartInit()
@@ -84,7 +79,7 @@ class App : Form
             Log("runtime=" + runtimePath + " exists=" + Directory.Exists(runtimePath));
 
             var env = await Microsoft.Web.WebView2.Core.CoreWebView2Environment.CreateAsync(
-                browserExecutableFolder: runtimePath,
+                browserExecutableFolder: Directory.Exists(runtimePath) ? runtimePath : null,
                 userDataFolder: userDataPath,
                 options: null);
             Log("Environment OK");
@@ -134,11 +129,22 @@ class App : Form
 
             wv.CoreWebView2.DOMContentLoaded += (s, e2) =>
             {
+                Uri current;
+                if (IsDisposed || !Uri.TryCreate(wv.CoreWebView2.Source, UriKind.Absolute, out current) || current != appPage) return;
+                wv.Visible = true;
+                wv.BringToFront();
+                if (!startupStatus.IsDisposed) startupStatus.Dispose();
                 Log("DOMContentLoaded OK");
                 RunScript("window.hostUpdateSupported=true;window.dispatchEvent(new Event('hostready'))");
                 BeginInvoke(new Action(async () => await ResizeToContentAsync()));
             };
 
+            wv.CoreWebView2.NavigationCompleted += (s, e2) => {
+                if (!IsDisposed && !startupStatus.IsDisposed && !e2.IsSuccess) {
+                    MessageBox.Show(this, "WebView2: " + e2.WebErrorStatus, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    Close();
+                }
+            };
             Log("html=" + htmlPath + " exists=" + File.Exists(htmlPath));
 
             if (File.Exists(htmlPath))
@@ -151,9 +157,9 @@ class App : Form
                 Log("ERROR: letter-polisher.html not found!");
                 MessageBox.Show("letter-polisher.html not found in " + exeDir,
                     "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Close();
             }
 
-            wv.Visible = true;
         }
         catch (Exception ex)
         {

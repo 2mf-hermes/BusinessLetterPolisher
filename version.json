@@ -1,12 +1,12 @@
 {
-  "version": "2026.11.30.1",
-  "release_date": "2026-11-30",
+  "version": "2026.12.03",
+  "release_date": "2026-12-03",
   "min_app_version": "2026.08.27",
-  "download_url": "https://github.com/2mf-hermes/BusinessLetterPolisher/releases/download/2026.11.30.1/BusinessLetterPolisher.zip",
-  "release_notes_url": "https://github.com/2mf-hermes/BusinessLetterPolisher/releases/tag/2026.11.30.1",
+  "download_url": "https://github.com/2mf-hermes/BusinessLetterPolisher/releases/download/2026.12.03/BusinessLetterPolisher.zip",
+  "release_notes_url": "https://github.com/2mf-hermes/BusinessLetterPolisher/releases/tag/2026.12.03",
   "release_notes": {
-    "zh-TW": "修復：Windows 桌面版 AI 供應商 TLS 連線。改善：分別提示 TLS、憑證、DNS 與代理錯誤。",
-    "zh-CN": "修复：Windows 桌面版 AI 供应商 TLS 连接。改善：分别提示 TLS、证书、DNS 与代理错误。",
-    "en": "Fixed: TLS connections to AI providers in the Windows app. Improved: distinct messages for TLS, certificate, DNS and proxy errors."
+    "zh-TW": "修復：啟動時的空白視窗。改善：移除固定等待，減少介面翻譯與語言選單的重複更新。",
+    "zh-CN": "修复：启动时的空白窗口。改善：移除固定等待，减少界面翻译与语言菜单的重复更新。",
+    "en": "Fixed: blank window during startup. Improved: removed the startup delay and redundant updates to translations and language menus."
   }
 }
