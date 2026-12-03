@@ -15,7 +15,7 @@ using Microsoft.Web.WebView2.WinForms;
 class App : Form
 {
     WebView2 wv;
-    Label startupStatus;
+    Panel startupStatus;
     static string logPath;
     bool updating;
     bool autoFitDone;
@@ -52,18 +52,30 @@ class App : Form
 
         wv = new WebView2();
         wv.Dock = DockStyle.Fill;
-        wv.Visible = false;
+        // Keep the controller active behind the opaque startup panel.
+        wv.Visible = true;
         this.Controls.Add(wv);
         Log("WebView2 created");
 
         string culture = System.Globalization.CultureInfo.CurrentUICulture.Name;
-        startupStatus = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
+        startupStatus = new Panel { Dock = DockStyle.Fill, BackColor = SystemColors.Window };
+        var caption = new Label { AutoSize = false, TextAlign = ContentAlignment.MiddleCenter,
             BackColor = SystemColors.Window, ForeColor = SystemColors.WindowText,
             Text = !culture.StartsWith("zh", StringComparison.OrdinalIgnoreCase) ? "Opening Business Letter Polisher…" :
                 (culture.Contains("CN") || culture.Contains("Hans") || culture.Contains("SG")) ? "正在打开商业信件润色工具…" : "正在開啟商業信件潤飾工具…" };
+        var progress = new ProgressBar { Style = ProgressBarStyle.Marquee, MarqueeAnimationSpeed = 28,
+            AccessibleName = caption.Text, TabStop = false };
+        startupStatus.Controls.Add(caption);
+        startupStatus.Controls.Add(progress);
+        startupStatus.Layout += (s, e) => {
+            int w = startupStatus.ClientSize.Width, h = startupStatus.ClientSize.Height;
+            int barWidth = Math.Min(w, 180);
+            caption.SetBounds(0, h / 2 - 30, w, 32);
+            progress.SetBounds((w - barWidth) / 2, h / 2 + 13, barWidth, 6);
+        };
         Controls.Add(startupStatus);
         startupStatus.BringToFront();
-        Shown += (s, e) => { startupStatus.Refresh(); StartInit(); };
+        Load += (s, e) => StartInit();
     }
 
     async void StartInit()
@@ -83,8 +95,10 @@ class App : Form
                 userDataFolder: userDataPath,
                 options: null);
             Log("Environment OK");
+            if (IsDisposed || Disposing) return;
 
             await wv.EnsureCoreWebView2Async(env);
+            if (IsDisposed || Disposing) return;
             Log("CoreWebView2 initialized OK");
 
             string htmlPath = Path.Combine(exeDir, "letter-polisher.html");

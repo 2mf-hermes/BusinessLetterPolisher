@@ -1201,9 +1201,12 @@ var REGION_NAME_CN={
   'Taiwan':'台灣',
   'Macau':'澳門'
 };
-function regionLabelOf(r,langCode){
-  try{return new Intl.DisplayNames([locale],{type:'region'}).of(r.v)||r.label;}catch(e){return r.label;}
+var displayFormatters=Object.create(null);
+function displayName(type,item){
+  var key=locale+':'+type;
+  try{var fmt=displayFormatters[key]||(displayFormatters[key]=new Intl.DisplayNames([locale],{type:type}));return fmt.of(item.v)||item.label;}catch(e){return item.label;}
 }
+function regionLabelOf(r,langCode){return displayName('region',r);}
 function populateRegionDD(ddId,hiddenId,langCode,want){
   var dd=$(ddId),h=$(hiddenId);
   if(!dd||!h)return;
@@ -1297,7 +1300,7 @@ var PR={deepseek:{u:'https://api.deepseek.com/chat/completions',m:'deepseek-flas
 
 
 function languageDisplayName(item){
-  try{return new Intl.DisplayNames([locale],{type:'language'}).of(item.v)||item.label;}catch(e){return item.label;}
+  return displayName('language',item);
 }
 Object.keys(T).forEach(function(l){Object.assign(T[l],{presetGrok:'Grok',presetMistral:'Mistral',presetQwen:'Qwen',presetKimi:'Kimi',presetOpenRouter:'OpenRouter'});});
 var UI_EXTRA={
@@ -2350,7 +2353,7 @@ function toast(m){var el=$('toast');el.textContent=m;el.classList.add('show');if
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){if($('guideOv').classList.contains('open')){closeGuide();return;}closeMo();csCloseAll();if($('sOv').classList.contains('show'))toggleSP();if($('hOv').classList.contains('show'))toggleHP();}if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){var a=document.activeElement;if(a&&a.id==='letterIn'){e.preventDefault();go();}}});
 
 /* ===== Online Update ===== */
-var APP_VERSION='2026.12.03';
+var APP_VERSION='2026.12.03.1';
 var UPDATE_URL='https://raw.githubusercontent.com/2mf-hermes/BusinessLetterPolisher/main/version.json';
 var availableUpdate=null;
 function isNewerVersion(version){

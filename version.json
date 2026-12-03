@@ -1,12 +1,12 @@
 {
-  "version": "2026.12.03",
+  "version": "2026.12.03.1",
   "release_date": "2026-12-03",
   "min_app_version": "2026.08.27",
-  "download_url": "https://github.com/2mf-hermes/BusinessLetterPolisher/releases/download/2026.12.03/BusinessLetterPolisher.zip",
-  "release_notes_url": "https://github.com/2mf-hermes/BusinessLetterPolisher/releases/tag/2026.12.03",
+  "download_url": "https://github.com/2mf-hermes/BusinessLetterPolisher/releases/download/2026.12.03.1/BusinessLetterPolisher.zip",
+  "release_notes_url": "https://github.com/2mf-hermes/BusinessLetterPolisher/releases/tag/2026.12.03.1",
   "release_notes": {
-    "zh-TW": "修復：啟動時的空白視窗。改善：移除固定等待，減少介面翻譯與語言選單的重複更新。",
-    "zh-CN": "修复：启动时的空白窗口。改善：移除固定等待，减少界面翻译与语言菜单的重复更新。",
-    "en": "Fixed: blank window during startup. Improved: removed the startup delay and redundant updates to translations and language menus."
+    "zh-TW": "新增：開啟時顯示載入動畫。改善：提早建立 WebView2，重用語言與地區名稱格式器。",
+    "zh-CN": "新增：打开时显示加载动画。改善：提前创建 WebView2，复用语言和地区名称格式器。",
+    "en": "Added an animated startup indicator. Improved startup by initializing WebView2 earlier and reusing language and region formatters."
   }
 }
