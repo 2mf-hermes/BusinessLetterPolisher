@@ -1,12 +1,12 @@
 {
-  "version": "2026.12.04.1",
+  "version": "2026.12.04.2",
   "release_date": "2026-12-04",
   "min_app_version": "2026.08.27",
-  "download_url": "https://github.com/2mf-hermes/BusinessLetterPolisher/releases/download/2026.12.04.1/BusinessLetterPolisher.zip",
-  "release_notes_url": "https://github.com/2mf-hermes/BusinessLetterPolisher/releases/tag/2026.12.04.1",
+  "download_url": "https://github.com/2mf-hermes/BusinessLetterPolisher/releases/download/2026.12.04.2/BusinessLetterPolisher.zip",
+  "release_notes_url": "https://github.com/2mf-hermes/BusinessLetterPolisher/releases/tag/2026.12.04.2",
   "release_notes": {
-    "zh-TW": "修復：供應商錯誤狀態解析。改善：明確要求 JSON 回應與非串流模式。",
-    "zh-CN": "修复：供应商错误状态解析。改善：明确请求 JSON 响应与非流式模式。",
-    "en": "Fixed provider error status parsing. Improved compatibility with explicit JSON and non-streaming requests."
+    "zh-TW": "修復：編輯中的供應商連線測試、含查詢參數的模型清單網址。改善：供應商 503 提示。",
+    "zh-CN": "修复：编辑中的供应商连接测试、带查询参数的模型列表地址。改善：供应商 503 提示。",
+    "en": "Fixed connection tests for unsaved provider edits and model-list URLs containing query parameters. Improved provider 503 messages."
   }
 }

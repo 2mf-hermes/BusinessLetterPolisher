@@ -1824,6 +1824,7 @@ function cancelProviderEdit(){
 }
 function modelsUrlFor(url,fmt){
   var u=(url||'').trim().replace(/\/+$/,'');if(!u)return '';
+  var query=u.indexOf('?');if(query>=0)return modelsUrlFor(u.slice(0,query),fmt)+u.slice(query);
   if(fmt==='gemini'){var m=u.match(/^(.*\/models)\/[^\/:]+(?::[A-Za-z]+)?$/);if(m)return m[1];if(/\/models$/.test(u))return u;return u.replace(/\/v1beta\/.*$/,'/v1beta/models');}
   if(fmt==='anthropic'){if(/\/messages$/.test(u))return u.replace(/\/messages$/,'/models');if(/\/models$/.test(u))return u;}
   if(/\/chat\/completions$/.test(u))return u.replace(/\/chat\/completions$/,'/models');
@@ -2088,19 +2089,23 @@ async function nativeProviderJSON(url,options){
     try{providerBridge.postMessage(message);}catch(e){clearTimeout(timer);providerMessages.delete(id);reject(new Error(t('providerNetwork')));}
   });
   if(reply.error)throw new Error(t(nativeProviderErrorKeys[reply.error]||'providerNetwork'));
-  if(reply.status<200||reply.status>=300)throw new Error('HTTP '+reply.status);
+  if(reply.status<200||reply.status>=300)throw providerStatusError(reply.status);
   return parseProviderJSON(reply.body);
+}
+function providerStatusError(code){
+  var hint={'zh-TW':'供應商或所選模型暫時無法服務。請稍後再試，或確認帳戶可使用此模型。','zh-CN':'供应商或所选模型暂时无法服务。请稍后重试，或确认账户可使用此模型。',en:'The provider or selected model is unavailable. Try again later or check model access.'};
+  return new Error('HTTP '+code+(String(code)==='503'?': '+(hint[locale]||hint.en):''));
 }
 function parseProviderJSON(text){
   var data,code;
   try{data=JSON.parse(text.replace(/^\uFEFF/,''));}
   catch(e){
     var match=/^\s*status_code\s*=\s*([45]\d\d)\b/i.exec(text);
-    throw new Error(match?'HTTP '+match[1]:t('invalidResponse'));
+    throw match?providerStatusError(match[1]):new Error(t('invalidResponse'));
   }
   if(!data||typeof data!=='object')throw new Error(t('invalidResponse'));
   code=data.status_code||(data.error&&data.error.status_code);
-  if(/^[45]\d\d$/.test(String(code)))throw new Error('HTTP '+code);
+  if(/^[45]\d\d$/.test(String(code)))throw providerStatusError(code);
   if(data.error)throw new Error(t('invalidResponse'));
   return data;
 }
@@ -2108,7 +2113,7 @@ async function requestJSON(url,options){
   if(providerBridge)return nativeProviderJSON(url,options);
   var controller=new AbortController(),timer=setTimeout(function(){controller.abort();},90000);
   try{var r=await fetch(url,Object.assign({},options,{headers:Object.assign({Accept:'application/json'},options.headers),signal:controller.signal,redirect:'error',credentials:'omit'}));
-    if(!r.ok)throw new Error('HTTP '+r.status);return parseProviderJSON(await r.text());
+    if(!r.ok)throw providerStatusError(r.status);return parseProviderJSON(await r.text());
   }catch(e){if(e.name==='AbortError')throw new Error(t('requestTimeout'));throw e;}
   finally{clearTimeout(timer);}
 }
@@ -2221,10 +2226,12 @@ function showSts(m,tp){var el=$('sts');el.innerHTML='';var msg=document.createEl
 
 /* ===== Test ===== */
 async function testConn(){
-  autoSave();if(!cfg.apiUrl||!cfg.apiKey){showTR(t('testFill'),'err');return;}
+  var c=Object.assign({},cfg,{temperature:readTemperature()});
+  if(provEditOpen())Object.assign(c,{apiUrl:v('apiUrl').trim(),apiKey:v('apiKey').trim(),modelName:v('modelName').trim(),apiFormat:v('apiFormat')});
+  if(!c.apiUrl||!c.apiKey||!c.modelName){showTR(t('testFill'),'err');return;}
   var btn=$('testBtn'),ot=btn.textContent;btn.disabled=true;btn.innerHTML='<span class="sp" style="border-color:rgba(255,255,255,.15);border-top-color:var(--ac)"></span> '+t('testing');
   showTR(t('testing'),'info');
-  try{var r;if(cfg.apiFormat==='anthropic')r=await callAnthropic('Hello.','Reply OK');else if(cfg.apiFormat==='gemini')r=await callGemini('Hello.','Reply OK');else r=await callOpenAI('Hello.','Reply OK');showTR(t('testOk')+': '+r.substring(0,60),'ok');}
+  try{var r=await callProvider('Hello.','Reply OK',c);showTR(t('testOk')+': '+r.substring(0,60),'ok');}
   catch(e){showTR(t('testFail')+': '+e.message,'err');}
   finally{btn.disabled=false;btn.textContent=ot;}
 }
@@ -2366,7 +2373,7 @@ function toast(m){var el=$('toast');el.textContent=m;el.classList.add('show');if
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){if($('guideOv').classList.contains('open')){closeGuide();return;}closeMo();csCloseAll();if($('sOv').classList.contains('show'))toggleSP();if($('hOv').classList.contains('show'))toggleHP();}if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){var a=document.activeElement;if(a&&a.id==='letterIn'){e.preventDefault();go();}}});
 
 /* ===== Online Update ===== */
-var APP_VERSION='2026.12.04.1';
+var APP_VERSION='2026.12.04.2';
 var UPDATE_URL='https://raw.githubusercontent.com/2mf-hermes/BusinessLetterPolisher/main/version.json';
 var availableUpdate=null;
 function isNewerVersion(version){
