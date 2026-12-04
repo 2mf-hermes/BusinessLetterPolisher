@@ -1,12 +1,12 @@
 {
-  "version": "2026.12.04",
+  "version": "2026.12.04.1",
   "release_date": "2026-12-04",
   "min_app_version": "2026.08.27",
-  "download_url": "https://github.com/2mf-hermes/BusinessLetterPolisher/releases/download/2026.12.04/BusinessLetterPolisher.zip",
-  "release_notes_url": "https://github.com/2mf-hermes/BusinessLetterPolisher/releases/tag/2026.12.04",
+  "download_url": "https://github.com/2mf-hermes/BusinessLetterPolisher/releases/download/2026.12.04.1/BusinessLetterPolisher.zip",
+  "release_notes_url": "https://github.com/2mf-hermes/BusinessLetterPolisher/releases/tag/2026.12.04.1",
   "release_notes": {
-    "zh-TW": "修復：啟動時偶爾未顯示視窗，以及快速重開時的單一實例鎖交接。",
-    "zh-CN": "修复：启动时偶尔未显示窗口，以及快速重开时的单实例锁交接。",
-    "en": "Fixed intermittent missing startup windows and single-instance lock handoff during quick relaunches."
+    "zh-TW": "修復：供應商錯誤狀態解析。改善：明確要求 JSON 回應與非串流模式。",
+    "zh-CN": "修复：供应商错误状态解析。改善：明确请求 JSON 响应与非流式模式。",
+    "en": "Fixed provider error status parsing. Improved compatibility with explicit JSON and non-streaming requests."
   }
 }

@@ -291,6 +291,7 @@ class App : Form
             {
                 using (var request = new HttpRequestMessage(new HttpMethod(method), url))
                 {
+                    request.Headers.Accept.ParseAdd("application/json");
                     if (method == "POST") request.Content = new StringContent(MessageString(message, "body") ?? "", Encoding.UTF8, "application/json");
                     object rawHeaders;
                     if (message.TryGetValue("headers", out rawHeaders) && rawHeaders is Dictionary<string, object>)

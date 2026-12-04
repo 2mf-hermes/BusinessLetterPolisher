@@ -2089,13 +2089,26 @@ async function nativeProviderJSON(url,options){
   });
   if(reply.error)throw new Error(t(nativeProviderErrorKeys[reply.error]||'providerNetwork'));
   if(reply.status<200||reply.status>=300)throw new Error('HTTP '+reply.status);
-  try{return JSON.parse(reply.body);}catch(e){throw new Error(t('invalidResponse'));}
+  return parseProviderJSON(reply.body);
+}
+function parseProviderJSON(text){
+  var data,code;
+  try{data=JSON.parse(text.replace(/^\uFEFF/,''));}
+  catch(e){
+    var match=/^\s*status_code\s*=\s*([45]\d\d)\b/i.exec(text);
+    throw new Error(match?'HTTP '+match[1]:t('invalidResponse'));
+  }
+  if(!data||typeof data!=='object')throw new Error(t('invalidResponse'));
+  code=data.status_code||(data.error&&data.error.status_code);
+  if(/^[45]\d\d$/.test(String(code)))throw new Error('HTTP '+code);
+  if(data.error)throw new Error(t('invalidResponse'));
+  return data;
 }
 async function requestJSON(url,options){
   if(providerBridge)return nativeProviderJSON(url,options);
   var controller=new AbortController(),timer=setTimeout(function(){controller.abort();},90000);
-  try{var r=await fetch(url,Object.assign({},options,{signal:controller.signal,redirect:'error',credentials:'omit'}));
-    if(!r.ok)throw new Error('HTTP '+r.status);return await r.json();
+  try{var r=await fetch(url,Object.assign({},options,{headers:Object.assign({Accept:'application/json'},options.headers),signal:controller.signal,redirect:'error',credentials:'omit'}));
+    if(!r.ok)throw new Error('HTTP '+r.status);return parseProviderJSON(await r.text());
   }catch(e){if(e.name==='AbortError')throw new Error(t('requestTimeout'));throw e;}
   finally{clearTimeout(timer);}
 }
@@ -2106,14 +2119,14 @@ function responseText(content){
 }
 function requireText(text){if(!text||!text.trim())throw new Error(t('invalidResponse'));return text;}
 async function callOpenAI(t2,sp,config){
-  var c=config||Object.assign({},cfg),body={model:c.modelName,messages:[{role:'system',content:sp},{role:'user',content:t2}]};
+  var c=config||Object.assign({},cfg),body={model:c.modelName,stream:false,messages:[{role:'system',content:sp},{role:'user',content:t2}]};
   if(!/^https:\/\/api\.openai\.com\//.test(c.apiUrl)||!/^gpt-[56]/.test(c.modelName))body.temperature=c.temperature;
   var d=await requestJSON(c.apiUrl,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.apiKey},body:JSON.stringify(body)}),choice=d.choices&&d.choices[0];
   if(choice&&choice.finish_reason==='length')throw new Error(t('responseTruncated'));
   return requireText(choice&&choice.message?responseText(choice.message.content):'');
 }
 async function callAnthropic(t2,sp,config){
-  var c=config||Object.assign({},cfg),body={model:c.modelName,max_tokens:8192,system:sp,messages:[{role:'user',content:t2}]};
+  var c=config||Object.assign({},cfg),body={model:c.modelName,stream:false,max_tokens:8192,system:sp,messages:[{role:'user',content:t2}]};
   if(!/^claude-(?:sonnet|opus|haiku|fable)-5/.test(c.modelName))body.temperature=c.temperature;
   var d=await requestJSON(c.apiUrl,{method:'POST',headers:{'Content-Type':'application/json','x-api-key':c.apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify(body)});
   if(d.stop_reason==='max_tokens')throw new Error(t('responseTruncated'));return requireText(responseText(d.content));
@@ -2353,7 +2366,7 @@ function toast(m){var el=$('toast');el.textContent=m;el.classList.add('show');if
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){if($('guideOv').classList.contains('open')){closeGuide();return;}closeMo();csCloseAll();if($('sOv').classList.contains('show'))toggleSP();if($('hOv').classList.contains('show'))toggleHP();}if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){var a=document.activeElement;if(a&&a.id==='letterIn'){e.preventDefault();go();}}});
 
 /* ===== Online Update ===== */
-var APP_VERSION='2026.12.04';
+var APP_VERSION='2026.12.04.1';
 var UPDATE_URL='https://raw.githubusercontent.com/2mf-hermes/BusinessLetterPolisher/main/version.json';
 var availableUpdate=null;
 function isNewerVersion(version){
