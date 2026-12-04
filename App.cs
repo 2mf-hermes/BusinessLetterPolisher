@@ -50,13 +50,6 @@ class App : Form
         this.Size = new Size(Math.Min(1200, startArea.Width), Math.Min(800, startArea.Height));
         this.StartPosition = FormStartPosition.CenterScreen;
 
-        wv = new WebView2();
-        wv.Dock = DockStyle.Fill;
-        // Keep the controller active behind the opaque startup panel.
-        wv.Visible = true;
-        this.Controls.Add(wv);
-        Log("WebView2 created");
-
         string culture = System.Globalization.CultureInfo.CurrentUICulture.Name;
         startupStatus = new Panel { Dock = DockStyle.Fill, BackColor = SystemColors.Window };
         var caption = new Label { AutoSize = false, TextAlign = ContentAlignment.MiddleCenter,
@@ -75,13 +68,18 @@ class App : Form
         };
         Controls.Add(startupStatus);
         startupStatus.BringToFront();
-        Load += (s, e) => StartInit();
+        Shown += (s, e) => { Log("Startup window shown"); startupStatus.Refresh(); BeginInvoke(new Action(StartInit)); };
+        Log("Startup window constructed");
     }
 
     async void StartInit()
     {
         try
         {
+            if (IsDisposed || Disposing) return;
+            wv = new WebView2 { Dock = DockStyle.Fill };
+            Controls.Add(wv);
+            startupStatus.BringToFront();
             string exeDir = Path.GetDirectoryName(Application.ExecutablePath);
             string runtimePath = Path.Combine(exeDir, "runtime");
             string userDataPath = Path.Combine(exeDir, "user_data");
@@ -614,6 +612,11 @@ class App : Form
         {
             Application.Run(new App());
         }
+        catch (Exception ex)
+        {
+            Log("Startup failed: " + ex.GetType().Name);
+            MessageBox.Show(ex.Message, Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
         finally
         {
             // Process termination releases the lock anyway (the updater relaunch
@@ -630,24 +633,30 @@ class App : Form
         bool createdNew = false;
         System.Threading.Mutex m = null;
         try { m = new System.Threading.Mutex(true, singleInstanceName, out createdNew); }
-        catch (UnauthorizedAccessException) { m = null; createdNew = true; }
-        catch { m = null; createdNew = true; }
+        catch (Exception ex) {
+            Log("Instance lock: " + ex.GetType().Name);
+            MessageBox.Show(ex.Message, Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return null;
+        }
 
-        if (m == null || createdNew) return m == null ? null : m;
+        if (createdNew) return m;
 
         // Not the first instance: hand the user over to the window that exists.
-        WaitAndActivateExistingInstance();
+        if (WaitAndActivateExistingInstance(m)) return m;
         try { m.Dispose(); } catch { }
         return null;
     }
 
-    static void WaitAndActivateExistingInstance()
+    static bool WaitAndActivateExistingInstance(System.Threading.Mutex m)
     {
         Log("Second instance detected; activating the running window");
         for (int i = 0; i < 40; i++)
         {
-            if (ActivateExistingInstance()) return;
-            System.Threading.Thread.Sleep(250);
+            try { if (m.WaitOne(0)) return true; }
+            catch (System.Threading.AbandonedMutexException) { return true; }
+            if (ActivateExistingInstance()) return false;
+            try { if (m.WaitOne(250)) return true; }
+            catch (System.Threading.AbandonedMutexException) { return true; }
         }
         try
         {
@@ -655,10 +664,14 @@ class App : Form
                 "\u63d0\u793a", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch { }
+        return false;
     }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool FlashWindow(IntPtr hWnd, bool invert);
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
@@ -680,7 +693,7 @@ class App : Form
                     IntPtr h = p.MainWindowHandle;
                     if (h == IntPtr.Zero) continue;
                     if (IsIconic(h)) ShowWindow(h, 9);   // SW_RESTORE
-                    SetForegroundWindow(h);
+                    if (!SetForegroundWindow(h)) FlashWindow(h, true);
                     found = true;
                 }
                 catch { }

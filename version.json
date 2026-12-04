@@ -1,12 +1,12 @@
 {
-  "version": "2026.12.03.1",
-  "release_date": "2026-12-03",
+  "version": "2026.12.04",
+  "release_date": "2026-12-04",
   "min_app_version": "2026.08.27",
-  "download_url": "https://github.com/2mf-hermes/BusinessLetterPolisher/releases/download/2026.12.03.1/BusinessLetterPolisher.zip",
-  "release_notes_url": "https://github.com/2mf-hermes/BusinessLetterPolisher/releases/tag/2026.12.03.1",
+  "download_url": "https://github.com/2mf-hermes/BusinessLetterPolisher/releases/download/2026.12.04/BusinessLetterPolisher.zip",
+  "release_notes_url": "https://github.com/2mf-hermes/BusinessLetterPolisher/releases/tag/2026.12.04",
   "release_notes": {
-    "zh-TW": "新增：開啟時顯示載入動畫。改善：提早建立 WebView2，重用語言與地區名稱格式器。",
-    "zh-CN": "新增：打开时显示加载动画。改善：提前创建 WebView2，复用语言和地区名称格式器。",
-    "en": "Added an animated startup indicator. Improved startup by initializing WebView2 earlier and reusing language and region formatters."
+    "zh-TW": "修復：啟動時偶爾未顯示視窗，以及快速重開時的單一實例鎖交接。",
+    "zh-CN": "修复：启动时偶尔未显示窗口，以及快速重开时的单实例锁交接。",
+    "en": "Fixed intermittent missing startup windows and single-instance lock handoff during quick relaunches."
   }
 }
