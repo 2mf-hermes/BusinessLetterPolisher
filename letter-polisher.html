@@ -1978,7 +1978,21 @@ function custReveal(boxId,inputId,on,focus){
 }
 function onToneCh(focus){custReveal('custTone','customToneVal',v('tone')==='custom',focus);}
 function onPurpCh(focus){custReveal('custPurp','customPurpVal',v('purpose')==='custom-purpose',focus);}
-function updCnt(){$('charCnt').textContent=$('letterIn').value.length;}
+var draftTimer;
+if(window.hostDraftSupported)window.addEventListener('load',function(){window.chrome.webview.postMessage(JSON.stringify({type:'editorReady'}));});
+if(window.hostDraftSupported)window.chrome.webview.addEventListener('message',function(e){
+  var input=$('letterIn'),data=e.data;
+  if(data&&data.type==='restoreDraft'&&typeof data.value==='string'&&input&&!input.value){input.value=data.value;updCnt();}
+});
+function updCnt(){
+  var input=$('letterIn'),counter=$('charCnt');if(counter)counter.textContent=input.value.length;
+  if(!window.hostDraftSupported)return;
+  clearTimeout(draftTimer);
+  function snapshot(){
+    try{window.chrome.webview.postMessage(JSON.stringify({type:'draftSnapshot',value:input.value}));}catch(e){}
+  }
+  if(input.value)draftTimer=setTimeout(snapshot,200);else snapshot();
+}
 
 /* ===== Panels ===== */
 function toggleSP(){if($('sOv').classList.contains('show')&&provEditOpen())cancelProviderEdit();var o=$('sOv'),b=$('topSettingsBtn');o.classList.contains('show')?(o.classList.remove('show'),b&&b.classList.remove('on')):(o.classList.add('show'),b&&b.classList.add('on'));}
@@ -2373,7 +2387,7 @@ function toast(m){var el=$('toast');el.textContent=m;el.classList.add('show');if
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){if($('guideOv').classList.contains('open')){closeGuide();return;}closeMo();csCloseAll();if($('sOv').classList.contains('show'))toggleSP();if($('hOv').classList.contains('show'))toggleHP();}if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){var a=document.activeElement;if(a&&a.id==='letterIn'){e.preventDefault();go();}}});
 
 /* ===== Online Update ===== */
-var APP_VERSION='2026.12.04.2';
+var APP_VERSION='2026.12.26';
 var UPDATE_URL='https://raw.githubusercontent.com/2mf-hermes/BusinessLetterPolisher/main/version.json';
 var availableUpdate=null;
 function isNewerVersion(version){

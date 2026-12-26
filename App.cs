@@ -16,6 +16,37 @@ class App : Form
 {
     WebView2 wv;
     Panel startupStatus;
+    readonly Timer deadline = new Timer { Interval = 35000 };
+    int generation;
+    DateTime lastRecovery = DateTime.MinValue;
+    string draft = "";
+    bool recovering;
+
+    bool Current(int id) { return !IsDisposed && !Disposing && id == generation; }
+
+    void Recover(int id, string reason, bool automatic)
+    {
+        if (!Current(id) || updating) return;
+        deadline.Stop();
+        Log("WebView recovery: " + reason);
+        int next = ++generation;
+        BeginInvoke(new Action(() => {
+            if (!Current(next)) return;
+            startupStatus.Show(); startupStatus.BringToFront(); startupStatus.Refresh();
+            if (!automatic || DateTime.UtcNow - lastRecovery < TimeSpan.FromMinutes(2)) {
+                string lang = System.Globalization.CultureInfo.CurrentUICulture.Name;
+                string msg = !lang.StartsWith("zh") ? "WebView2 could not display the editor. Retry or close?" :
+                    (lang.Contains("CN") || lang.Contains("Hans") || lang.Contains("SG")) ? "编辑器无法显示。请重试或取消并关闭。" : "編輯器無法顯示。請重試或取消並關閉。";
+                if (MessageBox.Show(this, msg + "\n" + reason, Text, MessageBoxButtons.RetryCancel, MessageBoxIcon.Warning) != DialogResult.Retry) { Close(); return; }
+            }
+            if (!Current(next)) return;
+            lastRecovery = DateTime.UtcNow;
+            recovering = true;
+            var old = wv; wv = null;
+            if (old != null) old.Dispose();
+            StartInit();
+        }));
+    }
     static string logPath;
     bool updating;
     bool autoFitDone;
@@ -68,15 +99,18 @@ class App : Form
         };
         Controls.Add(startupStatus);
         startupStatus.BringToFront();
-        Shown += (s, e) => { Log("Startup window shown"); startupStatus.Refresh(); BeginInvoke(new Action(StartInit)); };
+        deadline.Tick += (s,e) => Recover(generation, "WebView2 timeout (35s)", false);
+        Shown += (s, e) => { startupStatus.Refresh(); Log("Startup window shown"); BeginInvoke(new Action(StartInit)); };
         Log("Startup window constructed");
     }
 
     async void StartInit()
     {
+        int id = ++generation;
         try
         {
             if (IsDisposed || Disposing) return;
+            deadline.Start();
             wv = new WebView2 { Dock = DockStyle.Fill };
             Controls.Add(wv);
             startupStatus.BringToFront();
@@ -92,17 +126,24 @@ class App : Form
                 browserExecutableFolder: Directory.Exists(runtimePath) ? runtimePath : null,
                 userDataFolder: userDataPath,
                 options: null);
+            if (!Current(id)) return;
             Log("Environment OK");
-            if (IsDisposed || Disposing) return;
 
             await wv.EnsureCoreWebView2Async(env);
-            if (IsDisposed || Disposing) return;
+            if (!Current(id)) return;
             Log("CoreWebView2 initialized OK");
+            wv.CoreWebView2.ProcessFailed += (s,e) => {
+                if (!Current(id)) return;
+                string kind = e.ProcessFailedKind.ToString();
+                Log("ProcessFailed: " + kind);
+                if (kind == "RenderProcessExited" || kind == "BrowserProcessExited") Recover(id,kind,true);
+            };
 
             string htmlPath = Path.Combine(exeDir, "letter-polisher.html");
             Uri appPage = new Uri(htmlPath);
             wv.CoreWebView2.WebMessageReceived += async (s, e2) =>
             {
+                if (!Current(id)) return;
                 Uri source;
                 if (!Uri.TryCreate(e2.Source, UriKind.Absolute, out source) || source != appPage) return;
                 string payload = ReadWebMessage(e2);
@@ -114,6 +155,13 @@ class App : Form
                 catch (InvalidOperationException) { return; }
                 if (message == null) return;
                 string type = MessageString(message, "type");
+                if (type == "editorReady") {
+                    if (recovering && draft.Length > 0)
+                        wv.CoreWebView2.PostWebMessageAsJson(new JavaScriptSerializer().Serialize(new { type = "restoreDraft", value = draft }));
+                    recovering = false;
+                    return;
+                }
+                if (type == "draftSnapshot") { if (!recovering) draft = MessageString(message,"value") ?? ""; return; }
                 if (type == "providerRequest")
                 {
                     await ReplyToProviderAsync(message, json, appPage);
@@ -137,25 +185,24 @@ class App : Form
 
             // Expose the flag before page scripts run, so it survives reloads too.
             await wv.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(
-                "window.hostUpdateSupported=true;window.hostProviderSupported=true;");
+                "window.hostUpdateSupported=true;window.hostProviderSupported=true;window.hostDraftSupported=true;");
+            if (!Current(id)) return;
 
             wv.CoreWebView2.DOMContentLoaded += (s, e2) =>
             {
                 Uri current;
-                if (IsDisposed || !Uri.TryCreate(wv.CoreWebView2.Source, UriKind.Absolute, out current) || current != appPage) return;
+                if (!Current(id) || !Uri.TryCreate(wv.CoreWebView2.Source, UriKind.Absolute, out current) || current != appPage) return;
+                deadline.Stop();
                 wv.Visible = true;
                 wv.BringToFront();
-                if (!startupStatus.IsDisposed) startupStatus.Dispose();
+                startupStatus.Hide();
                 Log("DOMContentLoaded OK");
                 RunScript("window.hostUpdateSupported=true;window.dispatchEvent(new Event('hostready'))");
                 BeginInvoke(new Action(async () => await ResizeToContentAsync()));
             };
 
             wv.CoreWebView2.NavigationCompleted += (s, e2) => {
-                if (!IsDisposed && !startupStatus.IsDisposed && !e2.IsSuccess) {
-                    MessageBox.Show(this, "WebView2: " + e2.WebErrorStatus, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    Close();
-                }
+                if (Current(id) && !e2.IsSuccess && e2.WebErrorStatus.ToString() != "OperationCanceled") Recover(id,e2.WebErrorStatus.ToString(),true);
             };
             Log("html=" + htmlPath + " exists=" + File.Exists(htmlPath));
 
@@ -175,10 +222,7 @@ class App : Form
         }
         catch (Exception ex)
         {
-            Log("FATAL: " + ex.ToString());
-            MessageBox.Show("WebView2 \u521d\u59cb\u5316\u5931\u6557\uFF1A" + ex.Message,
-                "\u932f\u8aa4", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            Application.Exit();
+            Recover(id,ex.GetType().Name + " 0x" + ex.HResult.ToString("X8"),true);
         }
     }
 
@@ -573,15 +617,20 @@ class App : Form
     {
         Log("FormClosing");
         base.OnFormClosing(e);
+        if (!e.Cancel) { ++generation; deadline.Dispose(); draft = ""; }
         Log("Main() end");
     }
 
+    static readonly object logGate = new object();
+    static Task logTail = Task.FromResult(0);
     static void Log(string msg)
     {
         try
         {
             string line = DateTime.Now.ToString("HH:mm:ss.fff") + " " + msg + "\n";
-            File.AppendAllText(logPath, line, System.Text.Encoding.UTF8);
+            lock (logGate) logTail = logTail.ContinueWith(_ => {
+                try { File.AppendAllText(logPath, line, System.Text.Encoding.UTF8); } catch { }
+            }, TaskScheduler.Default);
         }
         catch { }
     }
